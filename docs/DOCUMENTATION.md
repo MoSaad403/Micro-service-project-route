@@ -54,7 +54,24 @@ Security tools include Gitleaks, Trivy, Hadolint, CodeQL, Kubeconform and Depend
 NetworkPolicy enforcement depends on CNI support and must be verified.
 
 ## Docker Compose vs Kubernetes
-Docker Compose runs containers on a Docker host. Kubernetes orchestrates workloads in a cluster, provides service discovery, replica reconciliation, probes and resource management.
+
+| Comparison Area | Docker Compose | Kubernetes |
+|---|---|---|
+| Main Purpose | Runs and manages containers on a single Docker host. | Orchestrates and manages containerized applications across a cluster. |
+| Deployment | Uses a docker-compose.yml file. | Uses Kubernetes YAML manifests, Kustomize, or Helm. |
+| Networking | Provides container networking and service-name DNS resolution. | Provides cluster networking and Service-based discovery. |
+| External Access | Publishes the Gateway port to the host. Internal services remain private. | Exposes the Gateway through Ingress or port-forward. Internal services use ClusterIP. |
+| Scaling | Supports manual service scaling. | Supports declarative replica management and automatic reconciliation. |
+| Health Checks | Uses Docker healthchecks. | Uses readiness and liveness probes. |
+| Recovery | Restart policies restart failed containers. | Controllers recreate failed Pods and maintain the desired replica count. |
+| Resource Management | Supports container resource limits. | Supports CPU and memory requests and limits. |
+| Secrets Management | Uses Docker Secrets to provide sensitive values to containers. | Uses Kubernetes Secrets mounted into Pods. |
+| Persistent Storage | Uses Docker volumes for persistent data. | Uses PersistentVolumeClaims and PersistentVolumes. |
+| Security | Supports non-root users, read-only filesystems, dropped capabilities, and security options. | Supports Pod Security Contexts, NetworkPolicies, non-root execution, and restricted capabilities. |
+| Image Registry | Images can be built locally or pulled from a registry. | Images are pulled from a registry using imagePullSecrets when authentication is required. |
+| Best Use Case | Local development and running the complete application on one host. | Production-style orchestration, scaling, service recovery, and cluster management. |
+
+Both approaches run the same Microshop application. Docker Compose provides a simpler way to run the system locally, while Kubernetes provides orchestration, replica management, and stronger cluster-level control.
 
 ## Submission Evidence
 Capture healthy Docker Compose containers, passing integration tests, ready Kubernetes Pods, HTTP 200 health response, successful GitHub Actions, GHCR SHA-tagged images and security scan results.
