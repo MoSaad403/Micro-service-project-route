@@ -146,7 +146,6 @@ services:
       - db_password
       - redis_password
       - internal_token
-      - internal_token
     depends_on:
       postgres:
         condition: service_healthy
