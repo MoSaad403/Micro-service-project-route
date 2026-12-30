@@ -74,7 +74,6 @@ jobs:
         with:
           dockerfile: services/gateway/Dockerfile
           recursive: true
-          dockerfile_extensions: Dockerfile
 
       - name: Trivy image scan
         uses: aquasecurity/trivy-action@v0.36.0
