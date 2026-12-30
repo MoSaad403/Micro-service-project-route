@@ -20,9 +20,9 @@ generate_secret() {
         echo "Keeping existing secret: $name"
     else
         openssl rand -hex "$length" > "$file"
-        chmod 600 "$file"
         echo "Generated: $name"
     fi
+    chmod 644 "$file"
 }
 
 generate_secret db_password 32
