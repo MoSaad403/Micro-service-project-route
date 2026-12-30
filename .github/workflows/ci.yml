@@ -1,0 +1,115 @@
+name: Microshop CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}
+
+jobs:
+  test-build-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Generate CI secrets
+        shell: bash
+        run: |
+          mkdir -p .secrets
+          umask 077
+          for key in db_password redis_password jwt_secret internal_token admin_password; do
+            openssl rand -hex 32 > ".secrets/$key"
+          done
+
+      - name: Build and start stack
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build
+          for i in {1..60}; do
+            if curl -fsS http://localhost:8080/api/health >/dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          docker compose logs
+          exit 1
+
+      - name: Run integration tests
+        shell: bash
+        run: |
+          export REDIS_PASSWORD="$(tr -d '\r\n' < .secrets/redis_password)"
+          export DB_PASSWORD="$(tr -d '\r\n' < .secrets/db_password)"
+          REDIS_URL="redis://:${REDIS_PASSWORD}@localhost:6379" \
+          DATABASE_BASE_URL="postgres://app:${DB_PASSWORD}@localhost:5432" \
+          GATEWAY_URL="http://localhost:8080" \
+          ./scripts/test.sh
+
+      - name: Hadolint
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: services/gateway/Dockerfile
+          recursive: true
+          dockerfile_extensions: Dockerfile
+
+      - name: Trivy image scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: image
+          image-ref: microshop-gateway:local
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Scan remaining images
+        shell: bash
+        run: |
+          for image in \
+            microshop-user-service:local \
+            microshop-product-service:local \
+            microshop-order-service:local \
+            microshop-notification-service:local; do
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              aquasec/trivy:0.58.1 image \
+              --severity HIGH,CRITICAL \
+              --ignore-unfixed \
+              --exit-code 1 "$image"
+          done
+
+      - name: Validate Kubernetes manifests
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work \
+            ghcr.io/yannh/kubeconform:latest \
+            -strict -summary -ignore-missing-schemas k8s/
+
+      - name: Upload images to GHCR
+        if: github.event_name != 'pull_request' && success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io \
+            -u "${{ github.actor }}" --password-stdin
+          SHA="${GITHUB_SHA}"
+          OWNER="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+          for service in gateway user-service product-service order-service notification-service; do
+            LOCAL="microshop-${service}:local"
+            REMOTE="ghcr.io/${OWNER}/microshop-${service}"
+            docker tag "$LOCAL" "${REMOTE}:${SHA}"
+            docker push "${REMOTE}:${SHA}"
+          done
+
+      - name: Stop stack
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v
