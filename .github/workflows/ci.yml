@@ -22,6 +22,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -107,20 +110,26 @@ jobs:
             ghcr.io/yannh/kubeconform:latest \
             -strict -summary -ignore-missing-schemas k8s/
 
-      - name: Upload images to GHCR
+      - name: Upload multi-architecture images to GHCR
         if: github.event_name != 'pull_request' && success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io \
             -u "${{ github.actor }}" --password-stdin
+
           SHA="${GITHUB_SHA}"
           OWNER="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+
           for service in gateway user-service product-service order-service notification-service; do
-            LOCAL="microshop-${service}:local"
             REMOTE="ghcr.io/${OWNER}/microshop-${service}"
-            docker tag "$LOCAL" "${REMOTE}:${SHA}"
-            docker push "${REMOTE}:${SHA}"
+
+            docker buildx build \
+              --platform linux/amd64,linux/arm64 \
+              --file "services/${service}/Dockerfile" \
+              --tag "${REMOTE}:${SHA}" \
+              --push \
+              .
           done
 
       - name: Stop stack
