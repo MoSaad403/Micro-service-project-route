@@ -13,11 +13,26 @@ Verify using docker compose ps and curl http://localhost:8080/api/health.
 Run integration tests with ./scripts/test.sh.
 
 ## Kubernetes
-The application runs on Minikube in namespace microshop.
-Apply k8s/00-data.yaml and k8s/10-apps.yaml.
-Check workloads with kubectl get pods -n microshop.
-Access the Gateway with kubectl port-forward -n microshop svc/gateway 8081:8080.
-Verify using curl http://localhost:8081/api/health.
+
+The application runs in the `microshop` namespace.
+
+Apply resources in this order:
+1. `kubectl apply -f k8s/01-security.yaml`
+2. Create the `microshop-secrets` Kubernetes Secret using the locally generated secret files.
+3. `kubectl apply -f k8s/00-data.yaml`
+4. `kubectl apply -f k8s/10-apps.yaml`
+5. `kubectl apply -f k8s/20-network-policies.yaml`
+
+Check workloads with `kubectl get pods -n microshop`.
+Access the Gateway with `kubectl port-forward -n microshop svc/gateway 8081:8080`.
+Verify using `curl http://localhost:8081/api/health`.
+
+### Deploy images from GHCR
+
+Log in to GHCR and create the `ghcr-secret` image pull secret in the `microshop` namespace using a token with `read:packages` permission. Do not commit the token.
+
+Use the full Git commit SHA tag published by CI for all five application images. Configure the deployments to use `ghcr-secret` as an imagePullSecret, then update the five deployment image references to their matching `ghcr.io/<owner>/microshop-<service>:<commit-sha>` image and wait for each rollout to complete.
+
 
 ## Secrets
 Secrets are generated locally and mounted read-only under /run/secrets.

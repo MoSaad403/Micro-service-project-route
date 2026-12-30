@@ -21,6 +21,8 @@ ENV FRONTEND_DIR=/app/frontend
 
 # Run as non-root
 COPY --chmod=755 scripts/with-secrets.sh ./with-secrets.sh
+# Normalize line endings for Linux execution.
+RUN sed -i 's/\r$//' ./with-secrets.sh
 USER node
 
 EXPOSE 8080

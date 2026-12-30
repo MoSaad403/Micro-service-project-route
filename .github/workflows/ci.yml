@@ -33,7 +33,7 @@ jobs:
           for key in db_password redis_password jwt_secret internal_token admin_password; do
             openssl rand -hex 32 > ".secrets/$key"
           done
-          chmod 644 .secrets/*
+          chmod 600 .secrets/*
 
       - name: Build and start stack
         shell: bash

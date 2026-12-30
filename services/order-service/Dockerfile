@@ -13,6 +13,8 @@ ENV NODE_ENV=production
 ENV PORT=3003
 
 COPY --chmod=755 scripts/with-secrets.sh ./with-secrets.sh
+# Normalize line endings for Linux execution.
+RUN sed -i 's/\r$//' ./with-secrets.sh
 USER node
 
 EXPOSE 3003
